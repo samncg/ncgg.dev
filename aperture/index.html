@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Aperture · an all-in-one Discord bot · ncgg.dev</title>
+  <meta name="description" content="Aperture is an open-source Discord bot for moderation, raid protection, tickets, economy, levels, music and community tools. One Rust program, one SQLite file, set up from one menu.">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark light">
+  <meta property="og:title" content="Aperture">
+  <meta property="og:description" content="One Discord bot for moderation, protection, tickets, economy, levels, music and community tools. Open source and self-hosted.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ncgg.dev/aperture/">
+  <link rel="canonical" href="https://ncgg.dev/aperture/">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300..700&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap">
+  <link rel="stylesheet" href="aperture.css?v=2">
+  <script>
+    document.documentElement.classList.add('js');
+    try { if (localStorage.getItem('ncgg:theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar" data-bar>
+    <a class="act act--sm" href="../#work" aria-label="Back to the ncgg.dev portfolio">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5M6 8h7"/></svg><span>back</span>
+    </a>
+    <a class="bar__home" href="../">ncgg.dev</a>
+    <span class="bar__crumb" aria-hidden="true">/</span>
+    <span class="bar__name">aperture</span>
+    <nav class="bar__nav" aria-label="Sections">
+      <a href="#demo">demo</a>
+      <a href="#features">features</a>
+      <a href="#host">self-host</a>
+      <a href="#faq">faq</a>
+      <button class="motion" type="button" aria-pressed="true" data-motion aria-label="Pause animation">
+        <span class="motion__dot" aria-hidden="true"></span><span>motion <span class="motion__state">on</span></span>
+      </button>
+      <button class="act act--sm" type="button" data-theme-toggle aria-label="Switch to light mode"><span data-theme-label>light</span></button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="section hero" aria-labelledby="title">
+      <div class="hero__text">
+        <p class="kicker"><b>discord bot</b><span>open source · self-hosted · rust</span></p>
+        <h1 class="display hero__title" id="title">aperture</h1>
+        <p class="hero__desc">One bot for moderation, raid protection, tickets, an economy with games, levels, music and community tools. <em>Set up from one menu, quiet by default.</em></p>
+        <div class="hero__actions">
+          <a class="act" href="#demo">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"/></svg><span>try the demo</span>
+          </a>
+          <a class="act" href="https://github.com/samncg/aperture" target="_blank" rel="noopener">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg><span>source on github</span>
+          </a>
+          <a class="act" href="#host"><span>self-host it</span></a>
+        </div>
+        <dl class="facts">
+          <div><dt>commands</dt><dd data-stat="commands">174</dd></div>
+          <div><dt>categories</dt><dd data-stat="categories">14</dd></div>
+          <div><dt>database</dt><dd>1 sqlite file</dd></div>
+          <div><dt>written in</dt><dd>rust</dd></div>
+        </dl>
+      </div>
+      <figure class="iris" data-iris>
+        <canvas aria-hidden="true"></canvas>
+        <figcaption class="iris__hud"><span data-iris-read>f/2.8</span><span class="iris__hint-fine">move the cursor to open the aperture</span><span class="iris__hint-touch">tap the aperture to open it</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- DEMO -->
+    <section class="section" id="demo" aria-labelledby="demo-title">
+      <div class="head-row">
+        <div>
+          <p class="kicker"><b>01</b><span>demo</span></p>
+          <h2 class="display" id="demo-title" data-reveal>try it</h2>
+        </div>
+        <p class="lede" data-reveal>A working replica of the bot's replies, running in your browser. Type <code>/</code> to see commands, or pick one on the right. The games are real: <b>blackjack, slots, rock paper scissors and dice</b> play by the bot's actual rules, with a demo wallet.</p>
+      </div>
+
+      <div class="demo">
+        <div class="console" data-console>
+          <div class="console__head">
+            <span><b>#general</b> · demo server</span>
+            <span class="tag">offline replica · nothing is sent</span>
+          </div>
+          <div class="console__log" data-log role="log" aria-live="polite" aria-label="Demo conversation">
+            <div class="console__empty" data-empty>
+              <pre aria-hidden="true">   .-""-.
+  /  __  \
+ |  /  \  |
+  \  \__/ /
+   '-..-'</pre>
+              type <kbd>/</kbd> to start, or pick a command
+            </div>
+          </div>
+          <form class="console__composer" data-composer autocomplete="off">
+            <label for="cmd">you ›</label>
+            <input class="console__input" id="cmd" type="text" placeholder="/help" spellcheck="false" aria-autocomplete="list" aria-controls="suggest" aria-expanded="false">
+            <ul class="suggest" id="suggest" role="listbox" hidden data-suggest></ul>
+            <button class="act act--sm" type="submit">send</button>
+          </form>
+        </div>
+
+        <aside class="picks" aria-label="Example commands">
+          <div class="picks__group">
+            <h3>&gt; get started</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/setup">/setup</button>
+              <button class="act act--sm" type="button" data-run="/help">/help</button>
+              <button class="act act--sm" type="button" data-run="/help command:warn">/help command:warn</button>
+            </div>
+          </div>
+          <div class="picks__group">
+            <h3>&gt; play</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/blackjack bet:100">/blackjack</button>
+              <button class="act act--sm" type="button" data-run="/slots bet:50">/slots</button>
+              <button class="act act--sm" type="button" data-run="/rps">/rps</button>
+              <button class="act act--sm" type="button" data-run="/coinflip call:Heads bet:100">/coinflip</button>
+              <button class="act act--sm" type="button" data-run="/roll dice:4d8+2">/roll</button>
+              <button class="act act--sm" type="button" data-run="/8ball question:Will the demo work?">/8ball</button>
+            </div>
+          </div>
+          <div class="picks__group">
+            <h3>&gt; economy and levels</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/daily">/daily</button>
+              <button class="act act--sm" type="button" data-run="/work">/work</button>
+              <button class="act act--sm" type="button" data-run="/balance">/balance</button>
+              <button class="act act--sm" type="button" data-run="/rank">/rank</button>
+            </div>
+          </div>
+          <div class="picks__group">
+            <h3>&gt; community</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/poll question:Movie night? options:Friday | Saturday | Sunday">/poll</button>
+              <button class="act act--sm" type="button" data-run="/giveaway start prize:Nitro duration:1d">/giveaway</button>
+              <button class="act act--sm" type="button" data-run="/afk reason:Grabbing boba">/afk</button>
+              <button class="act act--sm" type="button" data-run="/highlight add word:aperture">/highlight</button>
+            </div>
+          </div>
+          <div class="picks__group">
+            <h3>&gt; moderation</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/warn member:@sam reason:Spamming links">/warn</button>
+              <button class="act act--sm" type="button" data-run="/timeout member:@sam duration:1h reason:Kept spamming">/timeout</button>
+              <button class="act act--sm" type="button" data-run="/history member:@sam">/history</button>
+              <button class="act act--sm" type="button" data-run="/raid level level:Guard">/raid</button>
+            </div>
+          </div>
+          <p class="picks__note">In a real server, staff commands only appear for members with the right permissions. Here you're the owner, and the server has one escalation rule: 3 warnings mean a 1 hour timeout.</p>
+          <div class="wallet"><span>demo wallet</span><b data-wallet>1,000 coins</b></div>
+          <button class="act act--sm" type="button" data-clear>clear the chat</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="head-row">
+        <div>
+          <p class="kicker"><b>02</b><span>features</span></p>
+          <h2 class="display" id="features-title" data-reveal>everything</h2>
+        </div>
+        <div class="head-row__side">
+          <p class="lede" data-reveal>Every command, straight from the bot's source. Open a category, or search for what you need.</p>
+          <div class="find">
+            <label for="find">find ›</label>
+            <input id="find" type="search" placeholder="ban, music, birthday…" data-find>
+            <output data-find-count aria-live="polite"></output>
+          </div>
+        </div>
+      </div>
+      <div class="cats" data-cats></div>
+      <noscript><p class="lede">Turn on JavaScript to browse the command list, or read it in the <a href="https://github.com/samncg/aperture#features">README</a>.</p></noscript>
+    </section>
+
+    <!-- PRINCIPLES -->
+    <section class="section" aria-labelledby="ideas-title">
+      <div class="head-row">
+        <div>
+          <p class="kicker"><b>03</b><span>design</span></p>
+          <h2 class="display" id="ideas-title" data-reveal>quiet</h2>
+        </div>
+        <p class="lede" data-reveal>Most bots shout. Aperture is built to sit in the background until it's needed.</p>
+      </div>
+      <div class="rules">
+        <article class="rule" data-reveal>
+          <span class="rule__n">01</span>
+          <h3>colour only when it means something</h3>
+          <p>Information replies blend into Discord's dark theme. Colour appears only for success, caution, and errors or removals. On this page those are drawn as stripes:</p>
+          <div class="legend" aria-label="Reply styles">
+            <span><i class="info"></i>information</span>
+            <span><i></i>success</span>
+            <span><i class="warn"></i>caution</span>
+            <span><i class="bad"></i>error or removal</span>
+          </div>
+        </article>
+        <article class="rule" data-reveal>
+          <span class="rule__n">02</span>
+          <h3>pings only when that's the point</h3>
+          <p>Replies never mention anyone by default. The bot pings for reminders, giveaway winners and ticket openers, and nothing else. AFK notes and welcome-backs clean themselves up.</p>
+        </article>
+        <article class="rule" data-reveal>
+          <span class="rule__n">03</span>
+          <h3>set up in a minute, then forget it</h3>
+          <p><code>/setup</code> shows a checklist and lets staff pick channels and roles from menus. Staff commands are hidden from everyone else. Moderation, timers and giveaways all keep working through restarts.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- SELF-HOST -->
+    <section class="section" id="host" aria-labelledby="host-title">
+      <div class="head-row">
+        <div>
+          <p class="kicker"><b>04</b><span>self-host</span></p>
+          <h2 class="display" id="host-title" data-reveal>run it</h2>
+        </div>
+        <p class="lede" data-reveal>Aperture is one program and one database file. Run it on a small VPS, a Raspberry Pi or a spare PC, with Docker or straight from source.</p>
+      </div>
+      <div class="host">
+        <ol class="steps">
+          <li>
+            <h3>create the bot</h3>
+            <p>In the <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a>, make an application, copy the bot token, and turn on <b>Server Members</b> and <b>Message Content</b> intents.</p>
+          </li>
+          <li>
+            <h3>invite it</h3>
+            <p>Under OAuth2 → URL Generator, pick <b>bot</b> and <b>applications.commands</b>, permissions integer <code>1134159981782</code>. Then drag its role above the roles it should manage.</p>
+          </li>
+          <li>
+            <h3>start it</h3>
+            <p>Put the token in <code>.env</code> and run it with Docker or Cargo (right). The database is created on first run.</p>
+          </li>
+          <li>
+            <h3>run /setup</h3>
+            <p>In Discord, <code>/setup</code> walks staff through logs, welcomes, auto-role and protection. <code>/help</code> covers the rest.</p>
+          </li>
+        </ol>
+
+        <div>
+          <div class="tabs" role="tablist" aria-label="How to run it">
+            <button class="act act--sm" type="button" role="tab" aria-selected="true" aria-pressed="true" aria-controls="tab-docker" id="t-docker" data-tab>docker</button>
+            <button class="act act--sm" type="button" role="tab" aria-selected="false" aria-pressed="false" aria-controls="tab-cargo" id="t-cargo" data-tab>from source</button>
+            <button class="act act--sm" type="button" role="tab" aria-selected="false" aria-pressed="false" aria-controls="tab-service" id="t-service" data-tab>as a service</button>
+          </div>
+          <div class="panel" id="tab-docker" role="tabpanel" aria-labelledby="t-docker">
+            <div class="cmd"><pre>git clone https://github.com/samncg/aperture.git
+cd aperture</pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <div class="cmd"><pre>cp .env.example .env   <span class="c"># paste your token into .env</span></pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <div class="cmd"><pre>docker compose up -d --build</pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <p class="note">The image includes yt-dlp for music, keeps the database in a volume and runs as a non-root user. Follow the logs with <code>docker compose logs -f</code>.</p>
+          </div>
+          <div class="panel" id="tab-cargo" role="tabpanel" aria-labelledby="t-cargo" hidden>
+            <div class="cmd"><pre>git clone https://github.com/samncg/aperture.git
+cd aperture</pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <div class="cmd"><pre>cp .env.example .env   <span class="c"># paste your token into .env</span></pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <div class="cmd"><pre>cargo run --release</pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <p class="note">Needs <a href="https://rustup.rs" target="_blank" rel="noopener">Rust</a>. For music, install <a href="https://github.com/yt-dlp/yt-dlp/releases" target="_blank" rel="noopener">yt-dlp</a> and put it on your PATH or set <code>YTDLP_PATH</code>. While testing, set <code>GUILD_ID</code> so commands appear instantly.</p>
+          </div>
+          <div class="panel" id="tab-service" role="tabpanel" aria-labelledby="t-service" hidden>
+            <div class="cmd"><pre><span class="c"># /etc/systemd/system/aperture.service</span>
+[Service]
+WorkingDirectory=/opt/aperture
+EnvironmentFile=/opt/aperture/.env
+ExecStart=/usr/local/bin/aperture
+Restart=on-failure
+User=aperture</pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <div class="cmd"><pre>sudo systemctl enable --now aperture</pre><button class="act act--sm" type="button" data-copy>copy</button></div>
+            <p class="note">Build once with <code>cargo build --release</code> and copy <code>target/release/aperture</code> to <code>/usr/local/bin</code>. The full unit file is in the <a href="https://github.com/samncg/aperture#hosting" target="_blank" rel="noopener">README</a>.</p>
+          </div>
+          <dl class="req">
+            <div><dt>runs on</dt><dd>linux, windows, macos, docker</dd></div>
+            <div><dt>storage</dt><dd>one sqlite file</dd></div>
+            <div><dt>music</dt><dd>yt-dlp, optional spotify keys</dd></div>
+            <div><dt>updates</dt><dd>git pull, restart</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="head-row">
+        <div>
+          <p class="kicker"><b>05</b><span>faq</span></p>
+          <h2 class="display" id="faq-title" data-reveal>questions</h2>
+        </div>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>Is there a public bot I can invite?</summary>
+          <p>Aperture is made to be self-hosted: you run your own copy with your own bot account, so your server's data stays with you. It takes a few minutes with the steps above.</p>
+        </details>
+        <details>
+          <summary>What does it store?</summary>
+          <p>Settings, moderation cases, balances, points, reminders and similar server data, in one SQLite file next to the bot. Deleted and edited messages are only shown in your log channel if you turn the message log on, and only for messages seen since the bot started.</p>
+        </details>
+        <details>
+          <summary>Can I choose who sees which commands?</summary>
+          <p>Yes. Staff commands use Discord's own permissions, so members without them don't see those commands at all. Admins can fine-tune any command in Server Settings → Integrations → Aperture.</p>
+        </details>
+        <details>
+          <summary>How does music work with Spotify?</summary>
+          <p>Spotify doesn't allow streaming its audio, so Aperture reads the track names from a Spotify link and plays each one from YouTube. Single tracks work out of the box; albums and playlists need free Spotify API keys in <code>.env</code>.</p>
+        </details>
+        <details>
+          <summary>Will it survive a restart?</summary>
+          <p>Yes. Temporary bans, reminders, giveaways, polls, schedules and countdowns are stored in the database, and every button (tickets, role panels, verification, appeals) keeps working after the bot restarts.</p>
+        </details>
+        <details>
+          <summary>Can I change it?</summary>
+          <p>It's open source. Each command lives in one file per area under <code>src/commands</code>, and <code>/help</code> picks up new commands automatically. The tests check every database query and that every command fits Discord's limits.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="section end" aria-labelledby="end-title">
+      <h2 class="display" id="end-title" data-reveal>open the aperture.</h2>
+      <div class="hero__actions">
+        <a class="act" href="https://github.com/samncg/aperture" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 11 11 5M6 5h5v5"/></svg><span>get it on github</span>
+        </a>
+        <a class="act" href="#host"><span>self-host guide</span></a>
+        <a class="act" href="#demo"><span>back to the demo</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <a href="../">ncgg.dev</a>
+    <span>aperture · made by ncgg · <a href="https://github.com/samncg/aperture" target="_blank" rel="noopener">source</a></span>
+  </footer>
+
+  <div class="toast" data-toast role="status" aria-live="polite"></div>
+
+  <script src="commands.js?v=2"></script>
+  <script src="aperture.js?v=2"></script>
+</body>
+</html>

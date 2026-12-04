@@ -17,7 +17,7 @@ Connect this repo in Cloudflare Pages and use:
 | Setting | Value |
 |---|---|
 | Framework preset | None |
-| Build command | `mkdir -p dist && cp -r index.html favicon.svg css js assets sticker dist/` |
+| Build command | `mkdir -p dist && cp -r index.html favicon.svg css js assets sticker aperture dist/` |
 | Build output directory | `dist` |
 
 The build step copies only the site into `dist/`, so the design notes in the repo root (`PRODUCT.md`, `DESIGN.md`, `.impeccable/`) are never served. Add `ncgg.dev` under **Custom domains** once the first deploy succeeds.
@@ -31,3 +31,4 @@ The build step copies only the site into `dist/`, so the design notes in the rep
 - `js/ftc.js` — the isometric FTC match
 - `js/main.js` — wiring, themes, drawers, contact details
 - `assets/` — photos and renders
+- `aperture/` — the product page for the Aperture Discord bot, served at `/aperture`. `commands.js` is generated from the bot's source: run `cargo test export_commands -- --ignored` in the bot repo and copy its `target/commands.js` here, and `aperture.js` holds the page's animation, command list and offline demo console.
