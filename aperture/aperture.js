@@ -25,6 +25,7 @@
       .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/^-# (.*)$/gm, '<span class="dim">$1</span>')
+      .replace(/^&gt; (.*)$/gm, '<span class="quote">$1</span>')
       // Emoji are drawn in greyscale so the page stays monochrome.
       .replace(/(\p{Extended_Pictographic}️?)/gu, '<span class="emo">$1</span>');
   }
@@ -476,15 +477,19 @@
         em.setAttribute('data-tone', next.tone || 'info');
         em.innerHTML = '<span class="embed__mark" aria-hidden="true">' + TONE_MARK[next.tone || 'info'] + '</span>' + embedHTML(next);
       },
-      buttons: function (list) {
+      buttons: function (list, layout) {
         var box = $('.controls', msg);
         box.innerHTML = '';
         box.hidden = !list || !list.length;
+        // A board game lays its buttons out in a grid, like rows of Discord buttons.
+        box.classList.toggle('controls--grid', !!(layout && layout.grid));
+        if (layout && layout.grid) box.style.setProperty('--cols', layout.grid);
         (list || []).forEach(function (b) {
           var btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'act act--sm';
+          btn.className = 'act act--sm' + (b.wide ? ' act--wide' : '');
           btn.innerHTML = md(b.label);
+          if (b.aria) btn.setAttribute('aria-label', b.aria);
           if (b.disabled) btn.disabled = true;
           if (b.pressed) btn.setAttribute('aria-pressed', 'true');
           btn.addEventListener('click', function () { b.on(btn); });
@@ -1050,6 +1055,720 @@
       reply({ tone: 'info', title: 'Reminder', desc: what + '\n\n-# You set this just now' }, { text: '@you' });
       $('.msg__who', log.lastElementChild).insertAdjacentHTML('beforeend', '<span class="tag">sped up for the demo</span>');
     });
+  });
+
+  /* --- duels with friends (same rules and wording as /duel) ---------------- */
+  var DUEL_GAMES = {
+    tictactoe: { name: 'Tic-tac-toe', emoji: '⭕', bot: true },
+    connect4: { name: 'Connect Four', emoji: '🔴', bot: true },
+    rps: { name: 'Rock paper scissors', emoji: '✂️', bot: false },
+    quickdraw: { name: 'Quick draw', emoji: '🤠', bot: false }
+  };
+  state.duels = {};
+
+  /** Who a demo duel is against: Aperture itself, or a pretend friend who plays back. */
+  function duelOpponent(game, args) {
+    var raw = (args.opponent || '').replace(/[<>@]/g, '').trim().toLowerCase().split(/\s+/)[0];
+    var name = (raw || 'sam').replace(/[^a-z0-9_.]/g, '').slice(0, 24) || 'sam';
+    var g = DUEL_GAMES[game];
+    if (name === 'you' || name === 'me') { errorReply('You can’t play against yourself. Pick a friend as the opponent.'); return null; }
+    var bot = name === 'aperture';
+    if (bot && !g.bot) { errorReply('I can’t play ' + g.name.toLowerCase() + '. Challenge a member instead.'); return null; }
+    var bet = 0;
+    if (args.bet) {
+      if (bot) { errorReply('Bets are only for games between members. Play me just for fun.'); return null; }
+      bet = betArg(args);
+      if (!(bet >= 1)) { errorReply('Bet at least **1 ' + CUR + '**.'); return null; }
+      if (bet > state.wallet) { errorReply('You can’t cover that bet. Your wallet has **' + num(state.wallet) + ' ' + CUR + '**.'); return null; }
+    }
+    return { bot: bot, name: bot ? 'Aperture' : name, bet: bet, game: game };
+  }
+
+  function duelTitle(game) { return DUEL_GAMES[game].emoji + ' ' + DUEL_GAMES[game].name; }
+  function duelFoot(opp) {
+    return (opp.bet ? num(opp.bet) + ' ' + CUR + ' each · winner takes ' + num(opp.bet * 2) + ' ' + CUR + ' · ' : '') + '90 seconds per move';
+  }
+
+  /** Sends the challenge. The pretend friend accepts a moment later; then start(handle) runs the game. */
+  function duelChallenge(opp, rules, start) {
+    var title = duelTitle(opp.game);
+    if (opp.bot) { start(reply(info('', { title: title }))); return; }
+    var stakes = opp.bet ? ' for **' + num(opp.bet) + ' ' + CUR + '** each. The winner takes **' + num(opp.bet * 2) + ' ' + CUR + '**' : '';
+    var invite = function (status) {
+      return info('**You** challenge **' + opp.name + '** to a game' + stakes + '.\n\n' + rules + '\n\n' + status, { title: title });
+    };
+    var cancelled = false;
+    var h = reply(invite('@' + opp.name + ', accept or decline within 2 minutes.'), { text: '@' + opp.name });
+    h.buttons([
+      { label: 'accept', on: function () { errorReply('Waiting for your opponent to accept. Press Decline to cancel.'); } },
+      { label: 'decline', on: function () { cancelled = true; h.update(invite('**You** cancelled the challenge.')); h.buttons([]); } }
+    ]);
+    later(rand(1300, 2200), function () {
+      if (cancelled) return;
+      if (opp.bet) {
+        if (state.wallet < opp.bet) { h.update(invite('Cancelled: **you** can’t cover the bet anymore.')); h.buttons([]); return; }
+        state.wallet -= opp.bet; paintWallet();
+      }
+      start(h);
+    });
+  }
+
+  /** Pays out and records the result. winner: 0 you, 1 them, null a draw. Returns the bot's result line. */
+  function duelSettle(opp, winner) {
+    if (!opp.bot) {
+      var r = state.duels[opp.game] || (state.duels[opp.game] = [0, 0, 0]);
+      r[winner === null ? 2 : winner]++;
+    }
+    if (winner === null) {
+      if (opp.bet) payOut(opp.bet);
+      return opp.bet ? '🤝 It’s a draw. Both bets are returned.' : '🤝 It’s a draw.';
+    }
+    if (winner === 0 && opp.bet) payOut(opp.bet * 2);
+    var who = winner === 0 ? '**You** win' : '**' + opp.name + '** wins';
+    return '🏆 ' + who + (opp.bet ? (winner === 0 ? ' and take **' : ' and takes **') + num(opp.bet * 2) + ' ' + CUR + '**' : '') + '.';
+  }
+
+  var TTT_LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+  function tttWinner(b) {
+    for (var i = 0; i < TTT_LINES.length; i++) {
+      var l = TTT_LINES[i];
+      if (b[l[0]] && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return { mark: b[l[0]], line: l };
+    }
+    return null;
+  }
+  function tttFull(b) { return b.every(function (c) { return c; }); }
+  /** Best score for the player about to move: 1 win, 0 draw, -1 loss. */
+  function tttScore(b, turn) {
+    if (tttWinner(b)) return -1;
+    if (tttFull(b)) return 0;
+    var best = -2;
+    for (var i = 0; i < 9; i++) {
+      if (b[i]) continue;
+      b[i] = turn; var s = -tttScore(b, 3 - turn); b[i] = 0;
+      if (s > best) best = s;
+    }
+    return best;
+  }
+  /** Like the bot: a perfect move, except for a random one `casual` of the time. */
+  function tttMove(b, me, casual) {
+    var free = [];
+    b.forEach(function (c, i) { if (!c) free.push(i); });
+    if (Math.random() < casual) return pick(free);
+    var best = -2, moves = [];
+    free.forEach(function (i) {
+      b[i] = me; var s = -tttScore(b, 3 - me); b[i] = 0;
+      if (s > best) { best = s; moves = [i]; } else if (s === best) moves.push(i);
+    });
+    return pick(moves);
+  }
+
+  def('duel tictactoe', '/duel tictactoe opponent:@sam', function (args) {
+    var opp = duelOpponent('tictactoe', args);
+    if (!opp) return;
+    duelChallenge(opp, 'Get three in a row. Whoever goes first is picked at random.', function (h) {
+      var MARK = ['', '❌', '⭕'];
+      var first = rand(0, 1);
+      var markOf = function (seat) { return seat === first ? 1 : 2; };
+      var names = ['you', opp.name];
+      var board = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+      var turn = first, over = false;
+      var vs = MARK[markOf(0)] + ' **you** vs ' + MARK[markOf(1)] + ' **' + opp.name + '**';
+      var show = function (status, live, line) {
+        h.update(info(vs + '\n\n' + status, { title: duelTitle('tictactoe'), foot: duelFoot(opp) }));
+        var cells = board.map(function (c, i) {
+          return {
+            label: c ? MARK[c] : '\u00a0', pressed: !!(line && line.indexOf(i) !== -1),
+            aria: 'Square ' + (i + 1) + ', ' + (c === 1 ? 'X' : (c === 2 ? 'O' : 'empty')),
+            disabled: !live || !!c, on: function () { play(i); }
+          };
+        });
+        if (live) cells.push({ label: 'resign', wide: true, on: function () { end(1, '**You** resigned.'); } });
+        h.buttons(cells, { grid: 3 });
+      };
+      var end = function (winner, reason) {
+        over = true;
+        var w = tttWinner(board);
+        show((reason ? reason + '\n' : '') + duelSettle(opp, winner), false, w && w.line);
+      };
+      var check = function () {
+        var w = tttWinner(board);
+        if (w) { end(w.mark === markOf(0) ? 0 : 1); return true; }
+        if (tttFull(board)) { end(null); return true; }
+        return false;
+      };
+      var prompt = function () {
+        show(MARK[markOf(turn)] + ' **' + names[turn] + '**, your move.', true);
+        if (turn !== 1) return;
+        later(opp.bot ? 450 : rand(900, 1800), function () {
+          if (over) return;
+          board[tttMove(board, markOf(1), opp.bot ? 0.2 : 0.35)] = markOf(1);
+          turn = 0;
+          if (!check()) prompt();
+        });
+      };
+      var play = function (i) {
+        if (over) return;
+        if (turn !== 0) { errorReply('It’s not your turn.'); return; }
+        if (board[i]) { errorReply('That square is taken.'); return; }
+        board[i] = markOf(0);
+        turn = 1;
+        if (!check()) prompt();
+      };
+      prompt();
+    });
+  });
+
+  def('duel quickdraw', '/duel quickdraw opponent:@sam', function (args) {
+    var opp = duelOpponent('quickdraw', args);
+    if (!opp) return;
+    duelChallenge(opp, 'When the signal appears, press **Draw!** first. Press it early and you lose.', function (h) {
+      var vs = '**you** vs **' + opp.name + '**';
+      var phase = 'wait', fired = 0, timers = [];
+      var show = function (status, button) {
+        h.update(info(vs + '\n\n' + status, { title: duelTitle('quickdraw'), foot: duelFoot(opp) }));
+        h.buttons(button ? [{ label: 'draw!', pressed: phase === 'go', on: press }] : []);
+      };
+      var done = function (status) { phase = 'done'; timers.forEach(clearTimeout); show(status, false); };
+      var press = function () {
+        if (phase === 'wait') done('💨 **You** drew too early!\n' + duelSettle(opp, 1));
+        else if (phase === 'go') done('🔫 **You** drew first, in ' + ((performance.now() - fired) / 1000).toFixed(2) + 's.\n' + duelSettle(opp, 0));
+      };
+      show('🌵 Hands on your holsters… wait for it.', true);
+      // Real timing on purpose, even with reduced motion: reacting is the game.
+      timers.push(setTimeout(function () {
+        if (phase !== 'wait') return;
+        phase = 'go';
+        fired = performance.now();
+        show('💥 **DRAW!**', true);
+        var theirs = rand(240, 520);
+        timers.push(setTimeout(function () {
+          if (phase === 'go') done('🔫 **' + opp.name + '** drew first, in ' + (theirs / 1000).toFixed(2) + 's.\n' + duelSettle(opp, 1));
+        }, theirs));
+      }, rand(2500, 7000)));
+    });
+  });
+
+  def('duel stats', '/duel stats', function () {
+    var lines = [], wins = 0, played = 0;
+    Object.keys(DUEL_GAMES).forEach(function (k) {
+      var r = state.duels[k];
+      if (!r) return;
+      lines.push(DUEL_GAMES[k].emoji + ' **' + DUEL_GAMES[k].name + '** · ' + r[0] + ' W · ' + r[1] + ' L · ' + r[2] + ' D');
+      wins += r[0]; played += r[0] + r[1] + r[2];
+    });
+    if (!lines.length) {
+      reply(info('No duels yet. Challenge someone with `/duel tictactoe`, `/duel connect4`, `/duel rps` or `/duel quickdraw`.', { author: 'you' }));
+      return;
+    }
+    reply(info(lines.join('\n'), { author: 'you', foot: played + ' game' + (played === 1 ? '' : 's') + ' · ' + Math.floor(wins * 100 / played) + '% won' }));
+  });
+
+  /* --- RPG (same classes, formulas and wording as /rpg) ------------------- */
+  // The demo runs on a fast clock: stamina and health refill 15× quicker than in a server.
+  var RPG_FAST = 15, MAX_STAMINA = 12, STAMINA_EVERY = 300 / RPG_FAST, FULL_HEAL = 6000 / RPG_FAST;
+  var CLASSES = {
+    warrior: { name: 'Warrior', emoji: '🛡️', base: [130, 10, 7], grow: [140, 20, 14], crit: 0.10, skill: ['Shield Bash', '🛡️', '1.5× damage, and the enemy loses its next attack'] },
+    mage: { name: 'Mage', emoji: '🔮', base: [90, 14, 3], grow: [100, 28, 8], crit: 0.10, skill: ['Fireball', '🔥', '2.2× damage that ignores defense'] },
+    rogue: { name: 'Rogue', emoji: '🗡️', base: [105, 12, 5], grow: [120, 24, 10], crit: 0.25, skill: ['Backstab', '🗡️', 'A guaranteed critical hit at 2.2×'] },
+    cleric: { name: 'Cleric', emoji: '✨', base: [115, 10, 6], grow: [130, 20, 12], crit: 0.10, skill: ['Mend', '💚', 'Heal 35% of your health (20% for every hero in a boss fight)'] }
+  };
+  // key: [name, emoji, power, sell value]
+  var ITEMS = {
+    potion: ['Potion', '🧪', 40, 10], rusty_blade: ['Rusty Blade', '🔪', 3, 15], padded_vest: ['Padded Vest', '🧥', 2, 15],
+    iron_sword: ['Iron Sword', '🗡️', 7, 100], leather_armor: ['Leather Armor', '🦺', 5, 100], tattered_hide: ['Tattered Hide', '🧶', 0, 8]
+  };
+  var ZONE = {
+    name: 'Sunlit Meadow', emoji: '🌾', min: 1, about: 'Rolling grass and the odd angry critter. A good place to start.',
+    monsters: [{ key: 'rat', name: 'Giant Rat', emoji: '🐀', hp: 80, atk: 90 }, { key: 'snake', name: 'Grass Snake', emoji: '🐍', hp: 100, atk: 100 }, { key: 'hornets', name: 'Hornet Swarm', emoji: '🐝', hp: 70, atk: 125 }],
+    boss: { key: 'boar_king', name: 'Boar King', emoji: '🐗', hp: 260, atk: 125 },
+    drops: ['iron_sword', 'leather_armor']
+  };
+  state.rpg = null;
+  state.rpgBusy = false;
+
+  function itemLabel(key) { return ITEMS[key][1] + ' ' + ITEMS[key][0]; }
+  function rpgStats(c) {
+    var k = CLASSES[c.cls];
+    var grown = function (i) { return k.base[i] + Math.floor(k.grow[i] * (c.level - 1) / 10); };
+    return { hp: grown(0), atk: grown(1) + (c.weapon ? ITEMS[c.weapon][2] : 0), def: grown(2) + (c.armor ? ITEMS[c.armor][2] : 0) };
+  }
+  function xpToNext(l) { return 20 * l * l + 80 * l; }
+  function monsterXp(l) { return 15 + 3 * l + l * l; }
+  function monsterCoins(l) { return 4 + 2 * l; }
+  function monsterStats(m, level, heroes) {
+    var party = 100 + 85 * (Math.max(1, heroes) - 1);
+    return { hp: Math.floor(Math.floor((26 + 10 * level) * m.hp / 100) * party / 100), atk: Math.floor((70 + 22 * level) * m.atk / 1000), def: 1 + level };
+  }
+  function rpgDamage(atk, def, mult) {
+    atk = Math.max(1, atk); def = Math.max(0, def);
+    return Math.max(1, Math.round(atk * atk / (atk + def) * mult * (0.85 + 0.3 * Math.random())));
+  }
+  function rpgHit(atk, def, mult, crit) {
+    var c = Math.random() < crit;
+    return [rpgDamage(atk, def, c ? mult * 1.75 : mult), c];
+  }
+  function meter(cur, total) {
+    var filled = total > 0 ? Math.round(Math.max(0, Math.min(cur, total)) / total * 10) : 0;
+    return new Array(filled + 1).join('▰') + new Array(10 - filled + 1).join('▱');
+  }
+  function hpBar(hp, max) { return '❤️ ' + meter(hp, max) + ' ' + num(Math.max(0, hp)) + '/' + num(max); }
+  function inSecs(s) { s = Math.max(1, Math.ceil(s)); return 'in ' + s + ' second' + (s === 1 ? '' : 's'); }
+  function nowS() { return Date.now() / 1000; }
+  function rpgRefresh(c) {
+    var now = nowS(), max = rpgStats(c).hp;
+    c.hp = Math.min(max, c.hp + Math.floor(Math.max(0, now - c.hpAt) * max / FULL_HEAL));
+    c.hpAt = now;
+    if (c.stamina >= MAX_STAMINA) { c.staminaAt = now; return; }
+    var gained = Math.floor((now - c.staminaAt) / STAMINA_EVERY);
+    c.stamina = Math.min(MAX_STAMINA, c.stamina + gained);
+    c.staminaAt = c.stamina >= MAX_STAMINA ? now : c.staminaAt + gained * STAMINA_EVERY;
+  }
+  function logText(log, keep) { return log.slice(-keep).map(function (l) { return '> ' + l; }).join('\n'); }
+
+  /** The character, refreshed; or an error reply and null. */
+  function rpgChar(fighting) {
+    var c = state.rpg;
+    if (!c) { errorReply('You don’t have a character yet. Create one with `/rpg start`.'); return null; }
+    if (fighting && state.rpgBusy) { errorReply('You’re in the middle of a fight. Finish it first.'); return null; }
+    rpgRefresh(c);
+    return c;
+  }
+  function readyToFight(c, cost) {
+    var max = rpgStats(c).hp;
+    if (c.hp * 100 < max * 25) {
+      errorReply('You’re too hurt to fight (' + c.hp + '/' + max + ' ❤️). You’ll be ready ' + inSecs((max * 25 / 100 - c.hp) * FULL_HEAL / max) +
+        ', or drink a potion with `/rpg use`.');
+      return false;
+    }
+    if (c.stamina < cost) {
+      var wait = STAMINA_EVERY - (nowS() - c.staminaAt) % STAMINA_EVERY + (cost - c.stamina - 1) * STAMINA_EVERY;
+      errorReply('You need **' + cost + '** ⚡ stamina and have **' + c.stamina + '**. You’ll have enough ' + inSecs(wait) + ', or drink a 🍵 Stamina Tonic.');
+      return false;
+    }
+    return true;
+  }
+  function newQuest(c) {
+    var m = pick(ZONE.monsters);
+    c.quest = { key: m.key, goal: rand(3, 6), progress: 0 };
+  }
+  function questReward(goal) { return [goal * monsterXp(ZONE.min + 2) * 2, goal * monsterCoins(ZONE.min + 2) * 3]; }
+  function addItem(c, key, n) { c.bag[key] = (c.bag[key] || 0) + n; }
+  /** Hands out rewards; returns the lines describing them, with any level-up. */
+  function grant(c, xp, coins, items) {
+    var gains = [], lines = [];
+    if (xp > 0) gains.push('**+' + num(xp) + ' XP**');
+    if (coins > 0) { payOut(coins); gains.push('**+' + num(coins) + ' ' + CUR + '**'); }
+    (items || []).forEach(function (it) { addItem(c, it[0], it[1]); gains.push(itemLabel(it[0]) + ' ×' + it[1]); });
+    if (gains.length) lines.push(gains.join(' · '));
+    var before = c.level;
+    c.xp += xp;
+    while (c.level < 50 && c.xp >= xpToNext(c.level)) { c.xp -= xpToNext(c.level); c.level++; }
+    if (c.level > before) {
+      var s = rpgStats(c);
+      c.hp = s.hp;
+      lines.push('⬆️ **Level ' + c.level + '!** Health refilled. ❤️ ' + s.hp + ' · ⚔️ ' + s.atk + ' · 🛡️ ' + s.def);
+    }
+    return lines;
+  }
+  function knockOut(c) {
+    var lost = Math.floor(c.xp / 10);
+    c.xp -= lost; c.deaths++;
+    c.hp = Math.max(1, Math.floor(rpgStats(c).hp * 30 / 100));
+    return lost;
+  }
+
+  def('rpg start', '/rpg start class:Warrior', function (args) {
+    var key = (args['class'] || '').toLowerCase().replace(/[^a-z]/g, ' ').trim().split(' ')[0];
+    if (!CLASSES[key]) {
+      errorReply('Pick a class: `Warrior`, `Mage`, `Rogue` or `Cleric`. In Discord they appear as a list.');
+      return;
+    }
+    if (state.rpg) { errorReply('You already have a character. See it with `/rpg profile`, or start over with `/rpg retire`.'); return; }
+    var c = { cls: key, level: 1, xp: 0, stamina: MAX_STAMINA, staminaAt: nowS(), hpAt: nowS(), weapon: 'rusty_blade', armor: 'padded_vest',
+      bag: { potion: 3 }, kills: 0, bosses: 0, deaths: 0, cleared: 0, since: new Date() };
+    var s = rpgStats(c);
+    c.hp = s.hp;
+    newQuest(c);
+    state.rpg = c;
+    var k = CLASSES[key];
+    reply(ok('**' + k.emoji + ' ' + k.name + '** · Level 1\n❤️ ' + s.hp + ' · ⚔️ ' + s.atk + ' · 🛡️ ' + s.def +
+      '\n\n**Skill · ' + k.skill[1] + ' ' + k.skill[0] + '**\n' + k.skill[2] +
+      '\n\n**Starter kit** 🔪 Rusty Blade · 🧥 Padded Vest · 🧪 Potion ×3' +
+      '\n\nYour journey starts in ' + ZONE.emoji + ' **' + ZONE.name + '**. ' + ZONE.about +
+      '\n\n**Next steps**\n`/rpg explore` · find monsters, treasure and trouble\n`/rpg quest` · today’s quest\n`/rpg boss` · fight the zone boss with friends to unlock the next zone',
+      { title: 'Your adventure begins', author: 'you' }));
+  });
+
+  def('rpg profile', '/rpg profile', function () {
+    var c = rpgChar(false);
+    if (!c) return;
+    var k = CLASSES[c.cls], s = rpgStats(c);
+    var gear = function (key) { return key ? itemLabel(key) + ' (+' + ITEMS[key][2] + (key === c.weapon ? ' attack)' : ' defense)') : 'Nothing'; };
+    var stamina = c.stamina >= MAX_STAMINA ? '⚡ ' + c.stamina + '/' + MAX_STAMINA + ' · full'
+      : '⚡ ' + c.stamina + '/' + MAX_STAMINA + ' · +1 ' + inSecs(STAMINA_EVERY - (nowS() - c.staminaAt) % STAMINA_EVERY);
+    var xp = '✨ ' + meter(c.xp, xpToNext(c.level)) + ' ' + num(c.xp) + '/' + num(xpToNext(c.level)) + ' XP';
+    reply({
+      tone: 'info', author: 'you', title: k.emoji + ' ' + k.name + ' · Level ' + c.level,
+      desc: hpBar(c.hp, s.hp) + '\n' + stamina + '\n' + xp,
+      fields: [
+        { n: '⚔️ Attack', v: String(s.atk) }, { n: '🛡️ Defense', v: String(s.def) }, { n: '📍 Zone', v: ZONE.emoji + ' ' + ZONE.name },
+        { n: 'Weapon', v: gear(c.weapon) }, { n: 'Armor', v: gear(c.armor) }, { n: 'Skill', v: k.skill[1] + ' ' + k.skill[0] }
+      ],
+      foot: c.kills + ' monster' + (c.kills === 1 ? '' : 's') + ' defeated · ' + c.bosses + ' boss' + (c.bosses === 1 ? '' : 'es') + ' · ' +
+        c.deaths + ' knockout' + (c.deaths === 1 ? '' : 's') + ' · adventuring since ' + c.since.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+  });
+
+  def('rpg quest', '/rpg quest', function () {
+    var c = rpgChar(false);
+    if (!c) return;
+    var m = ZONE.monsters.filter(function (x) { return x.key === c.quest.key; })[0];
+    var q = c.quest, reward = questReward(q.goal);
+    var text = q.progress >= q.goal
+      ? '✅ Done for today: you defeated ' + q.goal + ' ' + m.emoji + ' **' + m.name + '**.\nA new quest arrives tomorrow.'
+      : 'Defeat **' + q.goal + '** ' + m.emoji + ' **' + m.name + '** in ' + ZONE.emoji + ' ' + ZONE.name + '.\n' + meter(q.progress, q.goal) + ' ' + q.progress + '/' + q.goal +
+        '\n\n**Reward** ' + num(reward[0]) + ' XP · ' + num(reward[1]) + ' ' + CUR + '\nA new quest arrives tomorrow.';
+    reply(info(text, { title: '📜 Today’s quest' }));
+  });
+
+  def('rpg inventory', '/rpg inventory', function () {
+    var c = rpgChar(false);
+    if (!c) return;
+    var gear = function (key) { return key ? itemLabel(key) + ' (+' + ITEMS[key][2] + (key === c.weapon ? ' attack)' : ' defense)') : 'Nothing'; };
+    var worth = 0;
+    var lines = Object.keys(c.bag).sort().filter(function (k) { return c.bag[k] > 0; }).map(function (k) {
+      worth += ITEMS[k][3] * c.bag[k];
+      var weapon = k === 'rusty_blade' || k === 'iron_sword';
+      var effect = k === 'potion' ? 'Restores 40% health' : (k === 'tattered_hide' ? 'Sell it for coins' : '+' + ITEMS[k][2] + (weapon ? ' attack' : ' defense'));
+      return itemLabel(k) + ' ×' + c.bag[k] + ' · ' + effect;
+    });
+    reply(info('**Weapon** ' + gear(c.weapon) + '\n**Armor** ' + gear(c.armor) + '\n\n' + (lines.length ? lines.join('\n') : 'Your bag is empty.'),
+      { author: 'you', title: '🎒 Inventory', foot: 'Sells for ' + num(worth) + ' ' + CUR + ' · /rpg use, /rpg equip, /rpg sell' }));
+  });
+
+  def('rpg use', '/rpg use item:Potion', function () {
+    var c = rpgChar(true);
+    if (!c) return;
+    var max = rpgStats(c).hp;
+    if (c.hp >= max) { errorReply('You’re already at full health.'); return; }
+    if (!c.bag.potion) { errorReply('You don’t have a 🧪 Potion. Buy one with `/rpg buy`.'); return; }
+    var before = c.hp;
+    c.bag.potion--;
+    c.hp = Math.min(max, c.hp + Math.floor(max * 40 / 100));
+    reply(ok('You drink the 🧪 Potion. ❤️ ' + before + ' → ' + c.hp));
+  });
+
+  var TREASURE = ['You spot a mossy chest half-buried under a tree root.', 'A glint catches your eye: someone’s lost purse.', 'Behind a loose rock, a small stash of coins.', 'You find a battered chest. The lock gives way with a kick.'];
+  var SUPPLIES = ['An abandoned camp. Its owner left supplies behind.', 'A friendly traveler shares what they can spare.', 'You find a satchel snagged on a branch.'];
+  var TRAPS = ['A hidden snare yanks you off your feet.', 'The ground gives way and you tumble into a pit.', 'A swarm of something small and bitey finds you first.'];
+  var SHRINES = ['You find a quiet shrine. Resting there, your wounds close.', 'A warm spring bubbles up from the rocks. You soak for a while.'];
+
+  def('rpg explore', '/rpg explore', function () {
+    var c = rpgChar(true);
+    if (!c || !readyToFight(c, 1)) return;
+    c.stamina--;
+    var level = Math.max(ZONE.min, Math.min(ZONE.min + 4, c.level + rand(-1, 1)));
+    var title = ZONE.emoji + ' ' + ZONE.name;
+    var foot = function () { return '⚡ ' + c.stamina + '/' + MAX_STAMINA + ' stamina'; };
+    var roll = rand(0, 99), e, lines;
+    if (roll <= 61) { rpgFight(c, pick(ZONE.monsters), level); return; }
+    if (roll <= 75) {
+      lines = grant(c, Math.floor(monsterXp(level) / 2), monsterCoins(level) * 3 + rand(0, level * 2), Math.random() < 0.3 ? [['potion', 1]] : []);
+      e = ok('💰 ' + pick(TREASURE) + '\n\n' + lines.join('\n'));
+    } else if (roll <= 85) {
+      lines = grant(c, Math.floor(monsterXp(level) / 3), 0, [['potion', 1]]);
+      e = ok('🎒 ' + pick(SUPPLIES) + '\n\n' + lines.join('\n'));
+    } else if (roll <= 93) {
+      var max = rpgStats(c).hp;
+      var hurt = Math.max(0, Math.min(c.hp - 1, Math.floor(max * rand(10, 20) / 100)));
+      c.hp -= hurt;
+      e = warnE('🪤 ' + pick(TRAPS) + '\n\nYou lose **' + hurt + '** health.\n' + hpBar(c.hp, max));
+    } else {
+      c.hp = Math.min(rpgStats(c).hp, c.hp + Math.floor(rpgStats(c).hp * 30 / 100));
+      lines = grant(c, Math.floor(monsterXp(level) / 2), 0, []);
+      e = ok('⛩️ ' + pick(SHRINES) + '\n\n' + hpBar(c.hp, rpgStats(c).hp) + '\n' + lines.join('\n'));
+    }
+    e.title = title;
+    e.foot = foot();
+    reply(e);
+  });
+
+  /** A solo fight, turn by turn with buttons, like /rpg explore in a server. */
+  function rpgFight(c, m, level) {
+    state.rpgBusy = true;
+    var k = CLASSES[c.cls], me = rpgStats(c), foe = monsterStats(m, level, 1);
+    var foeHp = foe.hp, hp = c.hp, cooldown = 0, over = false;
+    var log = ['A wild ' + m.emoji + ' **' + m.name + '** appears!'];
+    var title = ZONE.emoji + ' ' + ZONE.name;
+    var header = function () { return m.emoji + ' **' + m.name + '** · Lv ' + level + '\n' + hpBar(foeHp, foe.hp); };
+    var mine = function () { return k.emoji + ' **you** · Lv ' + c.level + '\n' + hpBar(hp, me.hp); };
+    var h = reply(info('', { title: title }));
+    var render = function () {
+      h.update(info(header() + '\n\n' + mine() + '\n\n' + logText(log, 4), { title: title, foot: '⚡ ' + c.stamina + '/' + MAX_STAMINA + ' stamina · 60 seconds per turn' }));
+      var potions = c.bag.potion || 0;
+      h.buttons([
+        { label: '⚔️ attack', on: function () { act('attack'); } },
+        { label: k.skill[1] + ' ' + k.skill[0].toLowerCase() + (cooldown ? ' (' + cooldown + ')' : ''), disabled: cooldown > 0, on: function () { act('skill'); } },
+        { label: potions ? '🧪 potion ×' + potions : '🧪 no potions', disabled: !potions || hp >= me.hp, on: function () { act('potion'); } },
+        { label: '🏃 flee', on: function () { act('flee'); } }
+      ]);
+    };
+    var finish = function (outcome) {
+      over = true;
+      state.rpgBusy = false;
+      c.hp = Math.max(0, hp);
+      c.hpAt = nowS();
+      var e;
+      if (outcome === 'won') {
+        var xp = monsterXp(level), coins = monsterCoins(level) + rand(0, level), items = [], extra = [];
+        if (Math.random() < 0.45) items.push(['tattered_hide', rand(1, 2)]);
+        c.kills++;
+        var q = c.quest;
+        if (q.key === m.key && q.progress < q.goal) {
+          q.progress++;
+          if (q.progress === q.goal) {
+            var r = questReward(q.goal);
+            xp += r[0]; coins += r[1];
+            extra.push('📜 **Quest complete!** Bonus ' + num(r[0]) + ' XP and ' + num(r[1]) + ' ' + CUR + ' included.');
+          } else extra.push('📜 Quest ' + q.progress + '/' + q.goal);
+        }
+        var lines = grant(c, xp, coins, items);
+        log.push('🏆 The ' + m.name + ' is defeated!');
+        e = ok(header() + '\n\n' + k.emoji + ' **you**\n' + hpBar(c.hp, rpgStats(c).hp) + '\n\n' + logText(log, 3) + '\n\n' + lines.join('\n') +
+          extra.map(function (l) { return '\n' + l; }).join(''));
+      } else if (outcome === 'lost') {
+        var lost = knockOut(c);
+        e = bad(header() + '\n\n' + logText(log, 3) + '\n\n💀 The ' + m.name + ' knocked you out. You wake up back at camp with 30% health' +
+          (lost > 0 ? ' and ' + num(lost) + ' XP fewer' : '') + '.');
+      } else {
+        e = info(header() + '\n\n' + mine() + '\n\n' + logText(log, 3));
+      }
+      e.title = title;
+      e.foot = '⚡ ' + c.stamina + '/' + MAX_STAMINA + ' stamina';
+      h.update(e);
+      h.buttons([]);
+    };
+    var act = function (action) {
+      if (over) return;
+      var stunned = false;
+      if (action === 'skill' && cooldown === 0) {
+        var dmg;
+        if (c.cls === 'warrior') { dmg = rpgDamage(me.atk, foe.def, 1.5); foeHp -= dmg; stunned = true; log.push('🛡️ You use **Shield Bash** for **' + dmg + '**. The ' + m.name + ' is stunned!'); }
+        else if (c.cls === 'mage') { dmg = rpgDamage(me.atk, 0, 2.2); foeHp -= dmg; log.push('🔥 You cast **Fireball** for **' + dmg + '**!'); }
+        else if (c.cls === 'rogue') { dmg = rpgDamage(me.atk, foe.def, 2.2); foeHp -= dmg; log.push('🗡️ You land a **Backstab** for **' + dmg + '**. Critical!'); }
+        else { var healed = Math.min(Math.floor(me.hp * 35 / 100), me.hp - hp); hp += healed; log.push('💚 You cast **Mend** and heal **' + healed + '**.'); }
+        cooldown = 3;
+      } else if (action === 'potion') {
+        if (c.bag.potion) {
+          c.bag.potion--;
+          var heal = Math.min(Math.floor(me.hp * 40 / 100), me.hp - hp);
+          hp += heal;
+          log.push('🧪 You drink a Potion and heal **' + heal + '**.');
+        } else log.push('You reach for a potion, but your bag is empty.');
+      } else if (action === 'flee') {
+        if (Math.random() < 0.6) { log.push('🏃 You get away safely.'); finish('fled'); return; }
+        log.push('🏃 You try to run, but can’t get away!');
+      } else {
+        var hit = rpgHit(me.atk, foe.def, 1, k.crit);
+        foeHp -= hit[0];
+        log.push('⚔️ You hit the ' + m.name + ' for **' + hit[0] + '**.' + (hit[1] ? ' Critical!' : ''));
+      }
+      if (foeHp <= 0) { foeHp = 0; finish('won'); return; }
+      if (stunned) log.push('💫 The ' + m.name + ' is too dazed to attack.');
+      else {
+        var back = rpgHit(foe.atk, me.def, 1, 0.05);
+        hp -= back[0];
+        log.push(m.emoji + ' The ' + m.name + ' hits you for **' + back[0] + '**.' + (back[1] ? ' Ouch, a critical!' : ''));
+      }
+      cooldown = Math.max(0, cooldown - 1);
+      if (hp <= 0) { finish('lost'); return; }
+      render();
+    };
+    render();
+  }
+
+  def('rpg boss', '/rpg boss', function () {
+    var c = rpgChar(true);
+    if (!c || !readyToFight(c, 3)) return;
+    state.rpgBusy = true;
+    var boss = ZONE.boss, level = ZONE.min + 5;
+    var title = ZONE.emoji + ' ' + ZONE.name + ' · Boss';
+    // Two demo friends answer the call. Their levels are made up, like everything here.
+    var hero = function (name, cls, lvl, weapon, armor, char) {
+      var ch = char || { cls: cls, level: lvl, weapon: weapon, armor: armor };
+      var s = rpgStats(ch);
+      return { name: name, c: ch, k: CLASSES[ch.cls], s: s, hp: char ? char.hp : s.hp, cd: 0, choice: null };
+    };
+    var heroes = [hero('you', null, 0, null, null, c)];
+    var FRIENDS = [hero('sam', 'cleric', 7, 'rusty_blade', 'leather_armor'), hero('alex', 'rogue', 8, 'iron_sword', 'padded_vest')];
+    var started = false, timers = [];
+    var h = reply(info('', { title: title }));
+    var lobby = function () {
+      if (started) return;
+      h.update(info('**You** are gathering a party to fight the ' + boss.emoji + ' **' + boss.name + '** in ' + ZONE.emoji + ' ' + ZONE.name + '.\n\n' +
+        'Press **Join** to fight alongside them. Up to 5 heroes; each spends 3 ⚡ stamina. The boss gets tougher with every hero.\n\n**Party**\n' +
+        heroes.map(function (x) { return x.k.emoji + ' **' + x.name + '** · Lv ' + x.c.level; }).join('\n') +
+        '\n\nThe fight starts in 60 seconds, or when you press **Start**.', { title: title }));
+      h.buttons([
+        { label: '⚔️ join', on: function () { errorReply('You’re already in the party.'); } },
+        { label: '🚪 leave', on: function () { errorReply('You’re leading this fight. Wait for it to start, or let the lobby run out.'); } },
+        { label: '▶️ start', on: fight }
+      ]);
+    };
+    lobby();
+    FRIENDS.forEach(function (f, i) {
+      timers.push(setTimeout(function () { if (!started) { heroes.push(f); lobby(); } }, (reduceMQ.matches ? 300 : 1400) * (i + 1)));
+    });
+    timers.push(setTimeout(function () { fight(); }, 60000));
+
+    var foe, foeHp, round = 1, log = [], roundTimer = null;
+    var standing = function () { return heroes.filter(function (x) { return x.hp > 0; }); };
+    var says = function (x, mine, theirs) { return x === heroes[0] ? '**You** ' + mine : '**' + x.name + '** ' + theirs; };
+    var render = function (live) {
+      h.update(info(boss.emoji + ' **' + boss.name + '** · Lv ' + level + '\n' + hpBar(foeHp, foe.hp) + '\n\n' +
+        heroes.map(function (x) {
+          var status = x.hp <= 0 ? ' · 💀 knocked out' : (x.choice ? ' · ✅ ready' : '');
+          return x.k.emoji + ' **' + x.name + '** · Lv ' + x.c.level + status + '\n' + hpBar(x.hp, x.s.hp);
+        }).join('\n') + '\n\n' + logText(log, 6) + '\n\nEveryone, choose your move.',
+      { title: title, foot: 'Round ' + round + ' of 20 · 30 seconds to choose · unchosen heroes guard' }));
+      if (!live) return;
+      var you = heroes[0];
+      var choose = function (a) {
+        if (you.hp <= 0) { errorReply('You’re knocked out. Your friends will have to finish this.'); return; }
+        if (a === 'skill' && you.cd > 0) { errorReply(you.k.skill[0] + ' is ready in ' + you.cd + ' round' + (you.cd === 1 ? '' : 's') + '.'); return; }
+        if (a === 'potion' && !c.bag.potion) { errorReply('You don’t have any potions.'); return; }
+        you.choice = a;
+        render(true);
+        maybeResolve();
+      };
+      h.buttons([
+        { label: '⚔️ attack', on: function () { choose('attack'); } },
+        { label: '✨ skill', on: function () { choose('skill'); } },
+        { label: '🧪 potion', on: function () { choose('potion'); } },
+        { label: '🛡️ guard', on: function () { choose('guard'); } }
+      ]);
+    };
+    function fight() {
+      if (started) return;
+      started = true;
+      timers.forEach(clearTimeout);
+      c.stamina = Math.max(0, c.stamina - 3);
+      foe = monsterStats(boss, level, heroes.length);
+      foeHp = foe.hp;
+      log = ['The ' + boss.emoji + ' **' + boss.name + '** rises to meet ' + (heroes.length === 1 ? 'you' : heroes.length + ' heroes') + '!'];
+      startRound();
+    }
+    function startRound() {
+      heroes.forEach(function (x) { x.choice = null; });
+      render(true);
+      // The demo friends pick sensible moves after a moment.
+      var thisRound = round;
+      heroes.slice(1).forEach(function (f) {
+        if (f.hp <= 0) return;
+        later(rand(600, 2200), function () {
+          if (round !== thisRound || f.choice || !roundTimer) return;
+          var hurt = standing().some(function (x) { return x.hp * 2 < x.s.hp; });
+          f.choice = f.cd === 0 && (f.c.cls !== 'cleric' || hurt) ? 'skill' : 'attack';
+          render(true);
+          maybeResolve();
+        });
+      });
+      roundTimer = setTimeout(resolve, 30000);
+    }
+    function maybeResolve() {
+      if (standing().every(function (x) { return x.choice; })) resolve();
+    }
+    function resolve() {
+      if (!roundTimer) return;
+      clearTimeout(roundTimer);
+      roundTimer = null;
+      var stunned = false;
+      heroes.forEach(function (x) {
+        x.guard = false;
+        if (x.hp <= 0) return;
+        var choice = x.choice || 'guard';
+        if (choice === 'attack') {
+          var hit = rpgHit(x.s.atk, foe.def, 1, x.k.crit);
+          foeHp -= hit[0];
+          log.push('⚔️ ' + says(x, 'hit', 'hits') + ' for **' + hit[0] + '**.' + (hit[1] ? ' Critical!' : ''));
+        } else if (choice === 'skill') {
+          x.cd = 3;
+          var dmg;
+          if (x.c.cls === 'cleric') log.push('💚 ' + says(x, 'cast', 'casts') + ' **Mend** on the party.');
+          else if (x.c.cls === 'warrior') { dmg = rpgDamage(x.s.atk, foe.def, 1.5); foeHp -= dmg; stunned = true; log.push('🛡️ ' + says(x, 'use', 'uses') + ' **Shield Bash** for **' + dmg + '**. The ' + boss.name + ' is stunned!'); }
+          else if (x.c.cls === 'mage') { dmg = rpgDamage(x.s.atk, 0, 2.2); foeHp -= dmg; log.push('🔥 ' + says(x, 'cast', 'casts') + ' **Fireball** for **' + dmg + '**!'); }
+          else { dmg = rpgDamage(x.s.atk, foe.def, 2.2); foeHp -= dmg; log.push('🗡️ ' + says(x, 'land', 'lands') + ' a **Backstab** for **' + dmg + '**. Critical!'); }
+        } else if (choice === 'potion' && x === heroes[0] && c.bag.potion) {
+          c.bag.potion--;
+          var heal = Math.min(Math.floor(x.s.hp * 40 / 100), x.s.hp - x.hp);
+          x.hp += heal;
+          log.push('🧪 ' + says(x, 'drink', 'drinks') + ' a Potion (+' + heal + ').');
+        } else {
+          x.guard = true;
+          log.push('🛡️ ' + says(x, 'guard', 'guards') + '.');
+        }
+      });
+      var menders = standing().filter(function (x) { return x.c.cls === 'cleric' && x.choice === 'skill'; }).length;
+      if (menders) standing().forEach(function (x) { x.hp = Math.min(x.s.hp, x.hp + Math.floor(x.s.hp * 20 * menders / 100)); });
+      if (foeHp <= 0) { foeHp = 0; return end('won'); }
+      if (stunned) log.push('💫 The ' + boss.name + ' is stunned and can’t attack!');
+      else if (round % 4 === 0) {
+        log.push('💥 The ' + boss.name + ' unleashes a sweeping attack!');
+        standing().forEach(function (x) {
+          var d = rpgHit(foe.atk, x.s.def, 0.6 * (x.guard ? 0.5 : 1), 0)[0];
+          x.hp -= d;
+          log.push(boss.emoji + ' ' + says(x, 'take', 'takes') + ' **' + d + '**.');
+        });
+      } else {
+        var t = pick(standing());
+        var hit2 = rpgHit(foe.atk, t.s.def, t.guard ? 0.5 : 1, 0.08);
+        t.hp -= hit2[0];
+        log.push(boss.emoji + ' The ' + boss.name + ' strikes **' + (t === heroes[0] ? 'you' : t.name) + '** for **' + hit2[0] + '**.' + (hit2[1] ? ' Critical!' : ''));
+      }
+      heroes.forEach(function (x) {
+        if (x.hp <= 0 && !x.out) { x.hp = 0; x.out = true; log.push('💀 ' + says(x, 'are', 'is') + ' knocked out!'); }
+        x.cd = Math.max(0, x.cd - 1);
+      });
+      if (!standing().length) return end('lost');
+      if (round >= 20) return end('timeout');
+      round++;
+      startRound();
+    }
+    function end(outcome) {
+      state.rpgBusy = false;
+      var you = heroes[0];
+      c.hp = Math.max(0, you.hp);
+      c.hpAt = nowS();
+      var top = boss.emoji + ' **' + boss.name + '** · Lv ' + level + '\n' + hpBar(foeHp, foe.hp) + '\n\n' + logText(log, 4) + '\n\n';
+      var e;
+      if (outcome === 'won') {
+        var xp = monsterXp(level) * 8, coins = monsterCoins(level) * 10;
+        var items = [['tattered_hide', 3]], drop = Math.random() < 0.25 ? pick(ZONE.drops) : null;
+        if (drop) items.push([drop, 1]);
+        if (c.hp <= 0) c.hp = Math.max(1, Math.floor(rpgStats(c).hp * 30 / 100));
+        c.bosses++; c.kills++;
+        var lines = [];
+        var gained = grant(c, xp, coins + rand(0, level * 3), items);
+        var up = gained.filter(function (l) { return l.indexOf('⬆️') === 0; })[0];
+        if (up) lines.push(up);
+        if (drop) lines.push('🎁 **You** found ' + itemLabel(drop) + '!');
+        if (!c.cleared) {
+          c.cleared = 1;
+          lines.push('🗺️ **You** unlocked 🌲 **Whispering Woods** (level 5+). Go there with `/rpg travel`.');
+        }
+        e = ok(top + '🏆 **Victory!** Every hero gets **+' + num(xp) + ' XP**, about **' + num(coins) + ' ' + CUR + '** and 🧶 Tattered Hide ×3.' +
+          lines.map(function (l) { return '\n' + l; }).join(''));
+      } else if (outcome === 'lost') {
+        knockOut(c);
+        e = bad(top + '💀 **Defeat.** The ' + boss.name + ' was too strong this time. Everyone wakes up at camp with 30% health and a little less XP. Bring friends, potions or better gear.');
+      } else {
+        if (c.hp <= 0) c.hp = Math.max(1, Math.floor(rpgStats(c).hp * 30 / 100));
+        e = warnE(top + '⏳ After 20 rounds the ' + boss.name + ' retreats into the shadows. Try again with a stronger party.');
+      }
+      e.title = title;
+      h.update(e);
+      h.buttons([]);
+    }
   });
 
   /* --- input handling ---------------------------------------------------- */

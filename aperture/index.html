@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Aperture · an all-in-one Discord bot · ncgg.dev</title>
-  <meta name="description" content="Aperture is an open-source Discord bot for moderation, raid protection, tickets, economy, levels, music and community tools. One Rust program, one SQLite file, set up from one menu.">
+  <meta name="description" content="Aperture is an open-source Discord bot for moderation, raid protection, tickets, economy, games with friends, an RPG, levels, music and community tools. One Rust program, one SQLite file, set up from one menu.">
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark light">
   <meta property="og:title" content="Aperture">
-  <meta property="og:description" content="One Discord bot for moderation, protection, tickets, economy, levels, music and community tools. Open source and self-hosted.">
+  <meta property="og:description" content="One Discord bot for moderation, protection, tickets, economy, games with friends, an RPG, levels, music and community tools. Open source and self-hosted.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://ncgg.dev/aperture/">
   <link rel="canonical" href="https://ncgg.dev/aperture/">
@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300..700&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap">
-  <link rel="stylesheet" href="aperture.css?v=2">
+  <link rel="stylesheet" href="aperture.css?v=3">
   <script>
     document.documentElement.classList.add('js');
     try { if (localStorage.getItem('ncgg:theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
@@ -50,7 +50,7 @@
       <div class="hero__text">
         <p class="kicker"><b>discord bot</b><span>open source · self-hosted · rust</span></p>
         <h1 class="display hero__title" id="title">aperture</h1>
-        <p class="hero__desc">One bot for moderation, raid protection, tickets, an economy with games, levels, music and community tools. <em>Set up from one menu, quiet by default.</em></p>
+        <p class="hero__desc">One bot for moderation, raid protection, tickets, an economy with games, duels with friends, a long-running RPG, levels, music and community tools. <em>Set up from one menu, quiet by default.</em></p>
         <div class="hero__actions">
           <a class="act" href="#demo">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"/></svg><span>try the demo</span>
@@ -61,8 +61,8 @@
           <a class="act" href="#host"><span>self-host it</span></a>
         </div>
         <dl class="facts">
-          <div><dt>commands</dt><dd data-stat="commands">174</dd></div>
-          <div><dt>categories</dt><dd data-stat="categories">14</dd></div>
+          <div><dt>commands</dt><dd data-stat="commands">193</dd></div>
+          <div><dt>categories</dt><dd data-stat="categories">15</dd></div>
           <div><dt>database</dt><dd>1 sqlite file</dd></div>
           <div><dt>written in</dt><dd>rust</dd></div>
         </dl>
@@ -80,7 +80,7 @@
           <p class="kicker"><b>01</b><span>demo</span></p>
           <h2 class="display" id="demo-title" data-reveal>try it</h2>
         </div>
-        <p class="lede" data-reveal>A working replica of the bot's replies, running in your browser. Type <code>/</code> to see commands, or pick one on the right. The games are real: <b>blackjack, slots, rock paper scissors and dice</b> play by the bot's actual rules, with a demo wallet.</p>
+        <p class="lede" data-reveal>A working replica of the bot's replies, running in your browser. Type <code>/</code> to see commands, or pick one on the right. The games are real: <b>blackjack, slots, tic-tac-toe, quick draw and the RPG</b> play by the bot's actual rules, with a demo wallet. Duels are against a pretend friend who plays back.</p>
       </div>
 
       <div class="demo">
@@ -125,6 +125,26 @@
               <button class="act act--sm" type="button" data-run="/coinflip call:Heads bet:100">/coinflip</button>
               <button class="act act--sm" type="button" data-run="/roll dice:4d8+2">/roll</button>
               <button class="act act--sm" type="button" data-run="/8ball question:Will the demo work?">/8ball</button>
+            </div>
+          </div>
+          <div class="picks__group">
+            <h3>&gt; play with friends</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/duel tictactoe opponent:@sam">/duel tictactoe</button>
+              <button class="act act--sm" type="button" data-run="/duel tictactoe opponent:@aperture">vs aperture</button>
+              <button class="act act--sm" type="button" data-run="/duel quickdraw opponent:@sam bet:100">/duel quickdraw</button>
+              <button class="act act--sm" type="button" data-run="/duel stats">/duel stats</button>
+            </div>
+          </div>
+          <div class="picks__group">
+            <h3>&gt; rpg adventure</h3>
+            <div class="picks__list">
+              <button class="act act--sm" type="button" data-run="/rpg start class:Warrior">/rpg start</button>
+              <button class="act act--sm" type="button" data-run="/rpg explore">/rpg explore</button>
+              <button class="act act--sm" type="button" data-run="/rpg boss">/rpg boss</button>
+              <button class="act act--sm" type="button" data-run="/rpg profile">/rpg profile</button>
+              <button class="act act--sm" type="button" data-run="/rpg quest">/rpg quest</button>
+              <button class="act act--sm" type="button" data-run="/rpg inventory">/rpg inventory</button>
             </div>
           </div>
           <div class="picks__group">
@@ -311,6 +331,10 @@ User=aperture</pre><button class="act act--sm" type="button" data-copy>copy</but
           <p>Spotify doesn't allow streaming its audio, so Aperture reads the track names from a Spotify link and plays each one from YouTube. Single tracks work out of the box; albums and playlists need free Spotify API keys in <code>.env</code>.</p>
         </details>
         <details>
+          <summary>What can members play together?</summary>
+          <p>Duels: tic-tac-toe, Connect Four, best-of rock paper scissors and a quick-draw reaction game, for fun or for coins, with win records. And a long-running RPG: create a Warrior, Mage, Rogue or Cleric, explore six zones, collect gear, take daily quests, and team up with up to four friends to beat each zone's boss. Health and stamina refill over time, so it rewards coming back every day.</p>
+        </details>
+        <details>
           <summary>Will it survive a restart?</summary>
           <p>Yes. Temporary bans, reminders, giveaways, polls, schedules and countdowns are stored in the database, and every button (tickets, role panels, verification, appeals) keeps working after the bot restarts.</p>
         </details>
@@ -340,7 +364,7 @@ User=aperture</pre><button class="act act--sm" type="button" data-copy>copy</but
 
   <div class="toast" data-toast role="status" aria-live="polite"></div>
 
-  <script src="commands.js?v=2"></script>
-  <script src="aperture.js?v=2"></script>
+  <script src="commands.js?v=3"></script>
+  <script src="aperture.js?v=3"></script>
 </body>
 </html>

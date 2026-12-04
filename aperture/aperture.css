@@ -238,6 +238,15 @@ main { overflow-x: clip; }
 .meter i { font-style: normal; color: var(--line-3); }
 .controls { display: flex; flex-wrap: wrap; gap: 2px 6px; margin-left: -6px; }
 .controls[hidden] { display: none; }
+.controls--grid { display: grid; grid-template-columns: repeat(var(--cols, 3), 42px); gap: 4px; margin-left: 0; }
+.controls--grid .act { justify-content: center; min-height: 42px; padding: 0; border: 1px solid var(--line-2); }
+.controls--grid .act::before, .controls--grid .act::after { content: none; }
+.controls--grid .act:disabled { color: var(--fg-2); }
+.controls--grid .act[aria-pressed="true"]:disabled { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.controls--grid .act--wide { grid-column: 1 / -1; justify-content: flex-start; min-height: 34px; padding: 0 6px; border: 0; margin-left: -6px; }
+.controls--grid .act--wide::before { content: "["; }
+.controls--grid .act--wide::after { content: "]"; }
+.embed__desc .quote { display: inline-block; padding-left: 10px; border-left: 2px solid var(--line-2); color: var(--fg-2); }
 .emo { filter: grayscale(1); }
 
 .console__composer {
