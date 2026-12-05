@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@300..700&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap">
-  <link rel="stylesheet" href="aperture.css?v=3">
+  <link rel="stylesheet" href="aperture.css?v=4">
   <script>
     document.documentElement.classList.add('js');
     try { if (localStorage.getItem('ncgg:theme') === 'light') document.documentElement.setAttribute('data-theme', 'light'); } catch (e) {}
@@ -61,7 +61,7 @@
           <a class="act" href="#host"><span>self-host it</span></a>
         </div>
         <dl class="facts">
-          <div><dt>commands</dt><dd data-stat="commands">193</dd></div>
+          <div><dt>commands</dt><dd data-stat="commands">194</dd></div>
           <div><dt>categories</dt><dd data-stat="categories">15</dd></div>
           <div><dt>database</dt><dd>1 sqlite file</dd></div>
           <div><dt>written in</dt><dd>rust</dd></div>
@@ -114,6 +114,7 @@
               <button class="act act--sm" type="button" data-run="/setup">/setup</button>
               <button class="act act--sm" type="button" data-run="/help">/help</button>
               <button class="act act--sm" type="button" data-run="/help command:warn">/help command:warn</button>
+              <button class="act act--sm" type="button" data-run="/botinfo">/botinfo</button>
             </div>
           </div>
           <div class="picks__group">
@@ -364,7 +365,7 @@ User=aperture</pre><button class="act act--sm" type="button" data-copy>copy</but
 
   <div class="toast" data-toast role="status" aria-live="polite"></div>
 
-  <script src="commands.js?v=3"></script>
-  <script src="aperture.js?v=3"></script>
+  <script src="commands.js?v=4"></script>
+  <script src="aperture.js?v=4"></script>
 </body>
 </html>

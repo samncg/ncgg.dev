@@ -563,6 +563,25 @@
     reply(info('**Pong.** Gateway latency ' + rand(38, 64) + ' ms.'));
   });
 
+  var ONLINE_SINCE = Date.now() - rand(3, 11) * 3600 * 1000;
+  def('botinfo', '/botinfo', function () {
+    var total = 0;
+    DATA.categories.forEach(function (c) { total += c.commands.length; });
+    var hours = Math.max(1, Math.round((Date.now() - ONLINE_SINCE) / 3600000));
+    var h = reply({ tone: 'info', author: 'aperture',
+      desc: 'An all-in-one Discord bot: moderation, raid protection, tickets, an economy with games, duels with friends, an RPG, levels, music and community tools. Open source and self-hosted.\n\nRun `/help` to see everything it can do.',
+      fields: [
+        { n: 'Version', v: '1.0.0' }, { n: 'Online since', v: hours + ' hours ago' }, { n: 'Latency', v: rand(38, 64) + ' ms' },
+        { n: 'Servers', v: '1' }, { n: 'Members', v: '1,284' }, { n: 'Commands', v: num(total) }
+      ],
+      foot: 'Built in Rust with serenity and poise' });
+    h.buttons([
+      { label: 'Website', on: function () { toast('That’s this page.'); } },
+      { label: 'Source code', on: function () { window.open('https://github.com/samncg/aperture', '_blank', 'noopener'); } },
+      { label: 'Invite', on: function () { toast('Self-hosted: invite your own copy from the Developer Portal.'); } }
+    ]);
+  });
+
   var CAT_KEYS = DATA.categories.map(function (c) { return c.name; });
   def('help', '/help', function (args) {
     if (args.command) {
