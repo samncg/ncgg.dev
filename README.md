@@ -31,4 +31,5 @@ The build step copies only the site into `dist/`, so the design notes in the rep
 - `js/ftc.js` — the isometric FTC match
 - `js/main.js` — wiring, themes, drawers, contact details
 - `assets/` — photos and renders
+- `artpcb/` — the ArtPCB tool (image to PCB art), served at `/artpcb`. This is a built copy of [samncg/artpcb](https://github.com/samncg/artpcb): run `npm run build` there and copy its `dist/` here.
 - `aperture/` — the product page for the Aperture Discord bot, served at `/aperture`. `commands.js` is generated from the bot's source: run `cargo test export_commands -- --ignored` in the bot repo and copy its `target/commands.js` here, and `aperture.js` holds the page's animation, command list and offline demo console.

@@ -535,11 +535,51 @@
     return g;
   };
 
+  // ArtPCB: two buses of parallel traces route across a board with 45 deg bends, ending on vias,
+  // hold, then clear from their start; mounting holes in the corners
+  function partial(path, a, b) {
+    var L = [0];
+    for (var i = 1; i < path.length; i++) L.push(L[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+    var tot = L[L.length - 1], s0 = a * tot, s1 = b * tot, out = [];
+    var pt = function (s) {
+      for (var k = 1; k < path.length; k++) if (s <= L[k] || k === path.length - 1) {
+        var f = (s - L[k - 1]) / ((L[k] - L[k - 1]) || 1);
+        return [path[k - 1][0] + (path[k][0] - path[k - 1][0]) * f, path[k - 1][1] + (path[k][1] - path[k - 1][1]) * f];
+      }
+    };
+    if (s1 - s0 < 1e-4) return out;
+    out.push(pt(s0));
+    for (var j = 1; j < path.length - 1; j++) if (L[j] > s0 && L[j] < s1) out.push(path[j]);
+    out.push(pt(s1));
+    return out;
+  }
+  MODELS.pcb = function (t) {
+    var g = new Geo(), p = cycle(t, 6.5), zf = -0.03, zt = zf - 0.004;
+    slab(g, rrect(1.8, 1.2, 0.07, 3), 0, 0, zf, 0.03, 2);
+    [[-0.78, -0.48], [0.78, -0.48], [-0.78, 0.48], [0.78, 0.48]].forEach(function (c) { circle(g, c[0], c[1], zt, 0.04, 10); });
+    var buses = [
+      { path: [[-0.72, -0.34], [-0.28, -0.34], [0.02, -0.04], [0.72, -0.04]], n: 6, gap: 0.062, at: 0.04 },
+      { path: [[0.72, 0.4], [0.3, 0.4], [0.16, 0.26], [-0.72, 0.26]], n: 4, gap: 0.062, at: 0.16 },
+    ];
+    var wipe = span(p, 0.74, 0.92);
+    buses.forEach(function (bus) {
+      for (var i = 0; i < bus.n; i++) {
+        var path = offset(bus.path, (i - (bus.n - 1) / 2) * bus.gap);
+        var grow = span(p, bus.at + i * 0.025, bus.at + i * 0.025 + 0.34);
+        var line = partial(path, wipe, grow);
+        if (line.length > 1) poly(g, line.map(function (q) { return [q[0], q[1], zt]; }));
+        var end = path[path.length - 1], pop = easeOutBack(span(p, bus.at + i * 0.025 + 0.34, bus.at + i * 0.025 + 0.42)) * (1 - span(p, 0.86, 0.94));
+        if (pop > 0.02) circle(g, end[0], end[1], zt, 0.026 * pop, 8);
+      }
+    });
+    return g;
+  };
+
   var CYCLE = { models: ['console', 'phonecase', 'sleeve'] };
   var YAW = { ftc: -0.62 };
-  var TILT = { ftc: 0.5, ledger: 0.22, cup: 0.2, sleeve: 0.22, console: 0.16, solace: 0.16 };
+  var TILT = { pcb: 0.2, ftc: 0.5, ledger: 0.22, cup: 0.2, sleeve: 0.22, console: 0.16, solace: 0.16 };
   var NAMES = { yume: 'tablet.obj', solace: 'solace.obj', console: 'console.obj', ledger: 'coins.obj', ftc: 'robot-27308.obj',
-    cup: 'cup.obj', nora: 'bubble.obj', phonecase: 'case.obj', sleeve: 'sleeve.obj' };
+    cup: 'cup.obj', nora: 'bubble.obj', pcb: 'board.obj', phonecase: 'case.obj', sleeve: 'sleeve.obj' };
 
   // scale each model once (at t=0) so animation never changes its size
   var scales = {};
