@@ -475,6 +475,8 @@ main { overflow-x: clip; }
 .piece--f .piece__media { aspect-ratio: 16 / 9; }
 .piece--g { grid-column: 3 / span 8; }
 .piece--g .piece__media { aspect-ratio: 16 / 9; }
+.piece--h { grid-column: 6 / span 6; margin-top: clamp(20px, 4vw, 60px); }
+.piece--h .piece__media { aspect-ratio: 16 / 10; }
 
 html.drawer-open { overflow: hidden; }
 
